@@ -131,6 +131,12 @@ online and gives the JobServ the chance to schedule on Run on the worker. The
 worker is a fairly simple Python3 script that knows how to update itself so
 that managing workers in production is simple.
 
+To require a JWT for new worker registrations, set
+`WORKER_REQUIRE_JWT_FOR_REGISTRATION=1` in the JobServ API environment and
+restart the API. Workers with a valid JWT are automatically enlisted. Leaving
+the variable unset or setting it to `0` also allows unauthenticated registration
+followed by administrator enlistment.
+
 ## Data Model
 
 The data model is fairly trivial. At the root it has multiple Projects. A

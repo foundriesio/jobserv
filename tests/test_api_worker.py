@@ -527,6 +527,12 @@ class WorkerAPITest(JobServTest):
         self.assertEqual(4, data["cpu_total"])
         self.assertFalse(data["enlisted"])
 
+    @patch("jobserv.api.worker.WORKER_REQUIRE_JWT_FOR_REGISTRATION", True)
+    def test_worker_create_disabled(self):
+        r = self.client.post("/workers/w1/", json={})
+        self.assertEqual(403, r.status_code)
+        self.assertEqual(0, Worker.query.count())
+
     def test_worker_delete(self):
         w = Worker("w1", "ubuntu", 12, 2, "aarch64", "key", 2, ["aarch96"])
         db.session.add(w)
@@ -561,6 +567,7 @@ class WorkerAPITest(JobServTest):
         r = self.client.patch("/workers/w1/", headers=headers, data=json.dumps(data))
         self.assertEqual(401, r.status_code)
 
+    @patch("jobserv.api.worker.WORKER_REQUIRE_JWT_FOR_REGISTRATION", True)
     def test_worker_jwt_auth(self):
         jobserv.worker_jwt.WORKER_JWTS_DIR = os.path.join(
             jobserv.models.WORKER_DIR, "jwts"
@@ -581,6 +588,7 @@ class WorkerAPITest(JobServTest):
 
         data = self.get_json("/workers/MrJWT/", headers=headers)
         self.assertEqual("alpine", data["worker"]["distro"])
+        self.assertTrue(data["worker"]["enlisted"])
 
         # change the name and ensure it can't access another worker's data
         encoded = worker_create_jwt("NotMrJWT", key)

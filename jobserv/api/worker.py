@@ -19,6 +19,7 @@ from jobserv.settings import (
     SIMULATOR_SCRIPT,
     SIMULATOR_SCRIPT_VERSION,
     WORKER_DISK_FREE_THRESHOLD_BYTES,
+    WORKER_REQUIRE_JWT_FOR_REGISTRATION,
     WORKER_SCRIPT,
     WORKER_SCRIPT_VERSION,
 )
@@ -142,6 +143,9 @@ def worker_get(name):
 
 @blueprint.route("workers/<name>/", methods=["POST"])
 def worker_create(name):
+    if WORKER_REQUIRE_JWT_FOR_REGISTRATION:
+        raise ApiError(403, "Worker registration requires a JWT")
+
     worker = request.get_json() or {}
     required = (
         "api_key",
