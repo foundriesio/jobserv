@@ -166,7 +166,7 @@ def _find_trigger(proj):
     triggers = (
         ProjectTrigger.query.filter(ProjectTrigger.type == TriggerTypes.gitlab_mr.value)
         .join(Project)
-        .filter(Project.name == proj)
+        .filter(Project.name_matches(proj))
     )
     last_exc = None
     for t in triggers:

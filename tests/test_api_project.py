@@ -41,6 +41,20 @@ class ProjectAPITest(JobServTest):
         r = self.client.get("/projects/job-1/")
         self.assertEqual(404, r.status_code)
 
+    @patch("jobserv.permissions.project_can_access")
+    def test_build_list_requires_exact_project_name(self, can_access):
+        self.create_projects("équipe/LmP")
+        path = "équipe/LmP/builds/"
+        can_access.side_effect = lambda requested: requested != path
+        for spelling in (path, "équipe/LMP/builds/", "Équipe/LmP/builds/"):
+            with self.subTest(spelling=spelling):
+                response = self.client.get("/projects/" + spelling)
+                self.assertEqual(404, response.status_code)
+
+        can_access.side_effect = None
+        can_access.return_value = True
+        self.assertEqual([], self.get_json("/projects/" + path)["builds"])
+
     def test_project_create_denied(self):
         headers = {"Content-type": "application/json"}
         r = self.client.post(

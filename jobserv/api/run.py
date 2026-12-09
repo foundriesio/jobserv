@@ -22,16 +22,16 @@ blueprint = Blueprint("api_run", __name__, url_prefix=prefix)
 
 @blueprint.route("/", methods=("GET",))
 def run_list(proj, build_id):
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter_by(project=p, build_id=build_id))
     return jsendify({"runs": [x.as_json(detailed=False) for x in b.runs]})
 
 
 def _get_run(proj, build_id, run):
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter_by(project=p, build_id=build_id))
     return (
-        Run.query.filter_by(name=run)
+        Run.query.filter(Run.name_matches(run))
         .filter(Run.build.has(Build.id == b.id))
         .first_or_404()
     )

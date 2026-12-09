@@ -50,6 +50,8 @@ class WorkerAPITest(JobServTest):
         self.assertEqual("w2", data["worker"]["name"])
         self.assertEqual("fedora", data["worker"]["distro"])
         self.assertEqual(1, data["worker"]["concurrent_runs"])
+        response = self.client.get("/workers/W2/", headers=headers)
+        self.assertEqual(404, response.status_code)
 
     def test_worker_ping(self):
         w = Worker("w1", "ubuntu", 12, 2, "aarch64", "key", 2, [])
@@ -589,6 +591,17 @@ class WorkerAPITest(JobServTest):
         data = self.get_json("/workers/MrJWT/", headers=headers)
         self.assertEqual("alpine", data["worker"]["distro"])
         self.assertTrue(data["worker"]["enlisted"])
+
+        # A differently cased JWT identity must never update this worker.
+        other_token = worker_create_jwt("MRJWT", key)
+        response = self.client.patch(
+            "/workers/MRJWT/",
+            headers={"Authorization": "Bearer " + other_token},
+            json={"distro": "other"},
+        )
+        self.assertIn(response.status_code, (200, 404))
+        data = self.get_json("/workers/MrJWT/", headers=headers)
+        self.assertEqual("alpine", data["worker"]["distro"])
 
         # change the name and ensure it can't access another worker's data
         encoded = worker_create_jwt("NotMrJWT", key)

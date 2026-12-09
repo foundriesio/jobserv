@@ -5,7 +5,7 @@ from flask import Blueprint, request
 
 from jobserv.api.run import _authenticate_runner, _get_run, _handle_triggers
 from jobserv.jsend import jsendify
-from jobserv.models import BuildStatus, Run, Test, TestResult, db
+from jobserv.models import BuildStatus, Test, TestResult, db
 from jobserv.storage import Storage
 
 prefix = "/projects/<project:proj>/builds/<int:build_id>/runs/<run>/tests"
@@ -21,7 +21,7 @@ def test_list(proj, build_id, run):
 @blueprint.route("/<test>/", methods=("GET",))
 def test_get(proj, build_id, run, test):
     r = _get_run(proj, build_id, run)
-    t = Test.query.filter_by(run_id=r.id, name=test).first_or_404()
+    t = Test.query.filter(Test.run_id == r.id, Test.name_matches(test)).first_or_404()
     return jsendify({"test": t.as_json(detailed=True)})
 
 
@@ -64,7 +64,7 @@ def test_create(proj, build_id, run, test):
 def test_update(proj, build_id, run, test):
     r = _get_run(proj, build_id, run)
     _authenticate_runner(r)
-    t = Test.query.filter_by(name=test).filter(Test.run.has(Run.id == r.id))
+    t = Test.query.filter(Test.run_id == r.id, Test.name_matches(test))
     context = request.args.get("context")
     if context:
         t = t.filter(Test.context == context)

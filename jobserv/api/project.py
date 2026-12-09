@@ -47,7 +47,7 @@ def project_create():
 @blueprint.route("/<project:proj>/", methods=("PATCH",))
 def project_update(proj):
     permissions.assert_create_project(proj)
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
 
     d = request.get_json() or {}
     if "allowed-host-tags" in d:
@@ -73,7 +73,7 @@ def project_update(proj):
 def project_delete(proj):
     permissions.assert_can_delete(proj)
 
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
 
     if request.get_json().get("I_REALLY_MEAN_TO_DO_THIS") != "YES":
         raise ApiError(401, 'Missing required parameter: "name"')
@@ -93,7 +93,7 @@ def project_delete(proj):
 
 @blueprint.route("/<project:proj>/", methods=("GET",))
 def project_get(proj):
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     return jsendify({"project": p.as_json(detailed=True)})
 
 
@@ -101,7 +101,7 @@ def project_get(proj):
 def project_run_history(proj, run):
     q = (
         Run.query.join(Build, Project)
-        .filter(Project.name == proj, Run.name == run)
+        .filter(Project.name_matches(proj), Run.name_matches(run))
         .order_by(-Build.id)
     )
 
@@ -121,7 +121,7 @@ def project_run_history(proj, run):
 @blueprint.route("/<project:proj>/triggers/", methods=("GET",))
 def project_trigger_list(proj):
     permissions.assert_can_build(proj)
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     triggers = p.triggers
 
     t = request.args.get("type")
@@ -140,7 +140,7 @@ def project_trigger_list(proj):
 @blueprint.route("/<project:proj>/triggers/", methods=("POST",))
 def project_create_trigger(proj):
     u = permissions.assert_create_trigger(proj)
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
 
     d = request.get_json() or {}
     ttype = d.pop("type")

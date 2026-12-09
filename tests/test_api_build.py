@@ -313,6 +313,7 @@ class BuildAPITest(JobServTest):
         url = "/projects/%s/promoted-builds/release-X/" % self.project.name
         build = self.get_json(url)["build"]
         self.assertEqual("foo bar", build["annotation"])
+        self.assertEqual(404, self.client.get(url.lower()).status_code)
 
         # test v2 listing of artifacts
         storage().list_artifacts.return_value = [

@@ -53,6 +53,12 @@ class TestAPITest(JobServTest):
         self.assertEqual(1, len(data["test"]["results"]))
         self.assertEqual("tr1", data["test"]["results"][0]["name"])
 
+    def test_nested_resource_names_are_case_sensitive(self):
+        for path in ("RUN0/tests/test1/", "run0/tests/TEST1/"):
+            with self.subTest(path=path):
+                response = self.client.get("/projects/proj-1/builds/1/runs/" + path)
+                self.assertEqual(404, response.status_code)
+
     def test_test_create(self):
         headers = [
             ("Authorization", "Token %s" % self.test.run.api_key),

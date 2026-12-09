@@ -162,7 +162,7 @@ def _find_trigger(proj):
     triggers = (
         ProjectTrigger.query.filter(ProjectTrigger.type == TriggerTypes.github_pr.value)
         .join(Project)
-        .filter(Project.name == proj)
+        .filter(Project.name_matches(proj))
     )
     last_exc = None
     for t in triggers:
@@ -323,7 +323,7 @@ def _register_github_hook(project, url, api_token, hook_token):
 @blueprint.route("/<project:proj>/webhook/", methods=("POST",))
 def create_webhook(proj):
     u = permissions.assert_create_trigger()
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
 
     d = request.get_json() or {}
     required = ("githubtok", "owner", "project")

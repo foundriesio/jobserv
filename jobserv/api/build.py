@@ -15,7 +15,7 @@ blueprint = Blueprint("api_build", __name__, url_prefix="/projects/<project:proj
 
 @blueprint.route("/builds/", methods=("GET",))
 def build_list(proj):
-    p = get_or_404(Project.query.filter(Project.name == proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     q = Build.query.filter_by(proj_id=p.id).order_by(Build.id.desc())
     return paginate("builds", q)
 
@@ -23,7 +23,7 @@ def build_list(proj):
 @blueprint.route("/builds/", methods=("POST",))
 def build_create(proj):
     u = permissions.assert_can_build(proj)
-    p = Project.query.filter(Project.name == proj).first_or_404()
+    p = Project.query.filter(Project.name_matches(proj)).first_or_404()
     d = request.get_json() or {}
 
     secrets = {}
@@ -81,7 +81,7 @@ def build_create(proj):
 @blueprint.route("/builds/<int:build_id>/", methods=("PATCH",))
 def build_patch(proj, build_id):
     permissions.assert_can_build(proj)
-    p = Project.query.filter(Project.name == proj).first_or_404()
+    p = Project.query.filter(Project.name_matches(proj)).first_or_404()
     b = get_or_404(Build.query.filter(Build.project == p, Build.build_id == build_id))
 
     d = request.get_json() or {}
@@ -96,14 +96,14 @@ def build_patch(proj, build_id):
 
 @blueprint.route("/builds/<int:build_id>/", methods=("GET",))
 def build_get(proj, build_id):
-    p = get_or_404(Project.query.filter(Project.name == proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter(Build.project == p, Build.build_id == build_id))
     return jsendify({"build": b.as_json(detailed=True)})
 
 
 @blueprint.route("/builds/<int:build_id>/project.yml", methods=("GET",))
 def build_get_project_definition(proj, build_id):
-    p = get_or_404(Project.query.filter(Project.name == proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter(Build.project == p, Build.build_id == build_id))
     pd = Storage().get_project_definition(b)
     return pd, 200, {"Content-Type": "text/yaml"}
@@ -116,7 +116,7 @@ def build_get_latest(proj):
     promoted = request.args.get("promoted")
     if promoted:
         status = BuildStatus.PROMOTED
-    qs = Build.query.join(Build.project).filter(Project.name == proj)
+    qs = Build.query.join(Build.project).filter(Project.name_matches(proj))
     all_builds = request.args.get("all")
     if not all_builds:
         qs = qs.filter(Build.status == status)
@@ -131,7 +131,7 @@ def build_get_latest(proj):
 @blueprint.route("/builds/<int:build_id>/cancel", methods=("POST",))
 def build_cancel(proj, build_id):
     permissions.assert_can_build(proj)
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter_by(project=p, build_id=build_id))
     for r in b.runs:
         r.cancel()
@@ -141,7 +141,7 @@ def build_cancel(proj, build_id):
 @blueprint.route("/builds/<int:build_id>/promote", methods=("POST",))
 def build_promote(proj, build_id):
     permissions.assert_can_promote(proj, build_id)
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     b = get_or_404(Build.query.filter_by(project=p, build_id=build_id))
 
     if not b.complete:
@@ -186,7 +186,7 @@ def _promoted_as_json(storage, build):
 
 @blueprint.route("/promoted-builds/", methods=("GET",))
 def promoted_build_list(proj):
-    p = get_or_404(Project.query.filter_by(name=proj))
+    p = get_or_404(Project.query.filter(Project.name_matches(proj)))
     q = (
         Build.query.filter(Build.proj_id == p.id)
         .filter(Build.status == BuildStatus.PROMOTED)
@@ -201,9 +201,9 @@ def promoted_build_list(proj):
 def promoted_build_get(proj, name):
     b = get_or_404(
         Build.query.join(Project).filter(
-            Project.name == proj,
+            Project.name_matches(proj),
             Build.status == BuildStatus.PROMOTED,
-            Build.name == name,
+            Build.name_matches(name),
         )
     )
     return jsendify({"build": _promoted_as_json(Storage(), b)})
@@ -212,7 +212,7 @@ def promoted_build_get(proj, name):
 @blueprint.route("/external-builds/", methods=("POST",))
 def external_build_create(proj):
     permissions.assert_can_build(proj)
-    p = Project.query.filter(Project.name == proj).first_or_404()
+    p = Project.query.filter(Project.name_matches(proj)).first_or_404()
     d = request.get_json() or {}
 
     b = Build.create(p, init_event_status=BuildStatus.PASSED)

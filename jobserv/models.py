@@ -23,7 +23,7 @@ import sqlalchemy.dialects.mysql.mysqldb as mysqldb
 from cryptography.fernet import Fernet
 from flask import url_for
 from flask_sqlalchemy import SQLAlchemy
-from sqlalchemy.dialects.mysql import MEDIUMTEXT
+from sqlalchemy.dialects.mysql import BINARY, CHAR, MEDIUMTEXT
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.ext.hybrid import Comparator, hybrid_property
 
@@ -88,7 +88,23 @@ def get_cumulative_status(items):
     return status
 
 
-class Project(db.Model):
+class ResourceNameMixin:
+    @classmethod
+    def name_matches(cls, name):
+        """Match the exact spelling used in a resource URL."""
+        match = cls.name == name
+        dialect = db.engine.dialect.name
+        if dialect in ("mysql", "mariadb"):
+            # Keep the indexed comparison, then check the bytes independently
+            # of the column's collation and character set.
+            utf8_name = db.cast(cls.name, CHAR(charset="utf8mb4"))
+            return db.and_(match, db.cast(utf8_name, BINARY) == name.encode("utf-8"))
+        if dialect == "sqlite":
+            return cls.name.collate("BINARY") == name
+        return match
+
+
+class Project(db.Model, ResourceNameMixin):
     __tablename__ = "projects"
     id = db.Column(db.Integer, primary_key=True)
     name = db.Column(db.String(80), unique=True)
@@ -286,7 +302,7 @@ class StatusMixin(object):
             os.unlink(lockname)
 
 
-class Build(db.Model, StatusMixin):
+class Build(db.Model, StatusMixin, ResourceNameMixin):
     __tablename__ = "builds"
     id = db.Column(db.Integer, primary_key=True)
 
@@ -415,7 +431,7 @@ class BuildEvents(db.Model, StatusMixin):
         return "<Status %s: %s>" % (self.time, self.status.name)
 
 
-class Run(db.Model, StatusMixin):
+class Run(db.Model, StatusMixin, ResourceNameMixin):
     __tablename__ = "runs"
     id = db.Column(db.Integer, primary_key=True)
 
@@ -679,7 +695,7 @@ class RunEvents(db.Model, StatusMixin):
         return "<Status %s: %s>" % (self.time, self.status.name)
 
 
-class Test(db.Model, StatusMixin):
+class Test(db.Model, StatusMixin, ResourceNameMixin):
     __tablename__ = "tests"
 
     id = db.Column(db.Integer, primary_key=True)
@@ -778,7 +794,7 @@ class TestResult(db.Model, StatusMixin):
         return "<TestResult %s: %s>" % (self.name, self.status.name)
 
 
-class Worker(db.Model):
+class Worker(db.Model, ResourceNameMixin):
     __tablename__ = "workers"
 
     name = db.Column(db.String(512), primary_key=True)

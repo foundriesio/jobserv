@@ -58,13 +58,15 @@ def worker_authenticated(f):
                 worker = Worker(w.name, "?", 1, 1, "?", "", 1, w.allowed_tags)
                 worker.enlisted = True
                 db.session.add(worker)
-            elif worker.deleted:
+            elif worker.deleted or worker.name != w.name:
                 return jsendify("Not found", 404)
 
             worker.allowed_tags = w.allowed_tags
         else:
             worker = get_or_404(
-                Worker.query.filter_by(name=kwargs["name"], deleted=False)
+                Worker.query.filter(Worker.name_matches(kwargs["name"])).filter_by(
+                    deleted=False
+                )
             )
             if not worker.validate_api_key(parts[1]):
                 return jsendify("Incorrect API key for host", 401)
