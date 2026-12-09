@@ -1,6 +1,8 @@
 # Copyright (C) 2017 Linaro Limited
 # Author: Andy Doan <andy.doan@linaro.org>
 
+import os
+
 import json_logging
 from sqlalchemy.exc import DataError
 from werkzeug.exceptions import HTTPException
@@ -31,6 +33,14 @@ BLUEPRINTS = (
 )
 
 
+def _unexpected_error_data(message, error):
+    cor_id = json_logging.get_correlation_id()
+    data = {"message": f"{message} Correlation ID: {cor_id}"}
+    if os.environ.get("FLASK_DEBUG") == "1":
+        data["error_msg"] = str(error)
+    return data
+
+
 def register_blueprints(app):
     @app.errorhandler(ApiError)
     def api_error(e):
@@ -44,11 +54,7 @@ def register_blueprints(app):
 
     @app.errorhandler(DataError)
     def data_error(e):
-        cor_id = json_logging.get_correlation_id()
-        data = {
-            "message": f"An unexpected error occurred inserting data. Correlation ID: {cor_id}",
-            "error_msg": str(e),
-        }
+        data = _unexpected_error_data("An unexpected error occurred inserting data.", e)
         current_app.logger.exception("Unexpected DB error caught in BP error handler")
         return jsendify(data, 400)
 
@@ -61,11 +67,7 @@ def register_blueprints(app):
 
     @app.errorhandler(Exception)
     def unexpected_error(e):
-        cor_id = json_logging.get_correlation_id()
-        data = {
-            "message": f"An unexpected error occurred. Correlation ID: {cor_id}",
-            "error_msg": str(e),
-        }
+        data = _unexpected_error_data("An unexpected error occurred.", e)
         current_app.logger.exception("Unexpected error caught in BP error handler")
         return jsendify(data, 500)
 
