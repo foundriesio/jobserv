@@ -58,6 +58,30 @@ class BuildAPITest(JobServTest):
         data = self.get_json(self.urlbase + "?limit=4&page=2")
         self.assertEqual([], data["builds"])
 
+    def test_public_api_links(self):
+        Build.create(self.project)
+        build = Build.create(self.project)
+        db.session.add(Run(build, "unit-test"))
+        db.session.commit()
+        headers = {"Host": "incoming.example"}
+        for configured, origin in (
+            (None, "http://incoming.example"),
+            ("https://api.example:8443", "https://api.example:8443"),
+        ):
+            with self.subTest(origin=origin), patch.dict(
+                self.app.config, JOBSERV_PUBLIC_ORIGIN=configured
+            ):
+                project = self.get_json("/projects/", headers=headers)["projects"][0]
+                self.assertEqual(origin + "/projects/proj-1/", project["url"])
+                data = self.get_json(self.urlbase + "?limit=1", headers=headers)
+                build = data["builds"][0]
+                base = origin + self.urlbase
+                self.assertEqual(base + "2/", build["url"])
+                self.assertEqual(
+                    base + "2/runs/unit-test/console.log", build["runs"][0]["log_url"]
+                )
+                self.assertEqual(base + "?page=1&limit=1", data["next"])
+
     def test_build_get(self):
         Build.create(self.project)
         b = Build.create(self.project)

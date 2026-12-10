@@ -10,7 +10,7 @@ from flask.json.provider import JSONProvider
 from flask_migrate import Migrate
 
 import json_logging
-from urllib.parse import unquote as urldecode
+from urllib.parse import unquote as urldecode, urlsplit
 from werkzeug.middleware.proxy_fix import ProxyFix
 from werkzeug.routing import PathConverter
 
@@ -80,11 +80,37 @@ def _handle_404(e):
     return jsendify("Not Found", 404)
 
 
+class JobServFlask(Flask):
+    def url_for(self, endpoint, *, _external=None, _scheme=None, **values):
+        origin = self.config.get("JOBSERV_PUBLIC_ORIGIN")
+        if origin and _external:
+            # Flask builds the escaped path, including any application mount point.
+            return origin + super().url_for(endpoint, _external=False, **values)
+        return super().url_for(endpoint, _external=_external, _scheme=_scheme, **values)
+
+
 def create_app(settings_object="jobserv.settings"):
-    app = Flask(__name__)
+    app = JobServFlask(__name__)
     app.json = ISO8601_JSONProvider(app)
     app.wsgi_app = RequestIdMiddleware(app.wsgi_app)
     app.config.from_object(settings_object)
+    origin = app.config.get("JOBSERV_PUBLIC_ORIGIN")
+    if origin:
+        parsed = urlsplit(origin)
+        if (
+            parsed.scheme not in ("http", "https")
+            or not parsed.hostname
+            or parsed.username is not None
+            or parsed.path not in ("", "/")
+            or parsed.query
+            or parsed.fragment
+        ):
+            raise ValueError("JOBSERV_PUBLIC_ORIGIN must be an HTTP(S) origin")
+        app.config.update(
+            JOBSERV_PUBLIC_ORIGIN=f"{parsed.scheme}://{parsed.netloc}",
+            SERVER_NAME=parsed.netloc,
+            PREFERRED_URL_SCHEME=parsed.scheme,
+        )
 
     # json_logging can only be initialized *once*. When running with gunicorn,
     # this gets called a couple times.

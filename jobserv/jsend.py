@@ -2,7 +2,7 @@
 # Author: Andy Doan <andy.doan@linaro.org>
 from math import ceil
 
-from flask import jsonify, request
+from flask import jsonify, request, url_for
 
 
 def _status_str(status_code):
@@ -64,11 +64,13 @@ def paginate_custom(item_type, query, cb_func):
         item_type: [cb_func(x) for x in items],
     }
     if next_page < pages:
-        url = request.host_url
-        if url[-1] == "/":
-            url = url[:-1]
-        url += request.path
-        data["next"] = f"{url}?page={next_page}&limit={limit}"
+        data["next"] = url_for(
+            request.endpoint,
+            **request.view_args,
+            page=next_page,
+            limit=limit,
+            _external=True
+        )
 
     return jsendify(data)
 

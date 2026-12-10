@@ -46,6 +46,8 @@ BUILD_URL_FMT = os.environ.get("BUILD_URL_FMT")
 RUN_URL_FMT = os.environ.get("RUN_URL_FMT")
 # BUILD_URL_FMT = 'https://example.com/{project}/{build}
 # RUN_URL_FMT = 'https://example.com/{project}/{build}/{run}
+# Public origin used to publish absolute API links, including pagination.
+JOBSERV_PUBLIC_ORIGIN = os.environ.get("JOBSERV_PUBLIC_ORIGIN")
 JOBSERV_URL = os.environ.get("JOBSERV_URL", "http://lci-web")
 if JOBSERV_URL[-1] == "/":
     JOBSERV_URL = JOBSERV_URL[:-1]
